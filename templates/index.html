@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSprout – AI Quest Composer for Indie RPGs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="M18 3L21.6 13.4L32 17L21.6 20.6L18 31L14.4 20.6L4 17L14.4 13.4L18 3Z"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <circle cx="18" cy="17" r="3.2" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">StarSprout</h1>
+          <p class="brand-subtitle">AI Quest Composer for Indie RPGs</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="api-status" class="status-pill status-checking" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="api-status-text">Checking API...</span>
+        </div>
+        <a href="/docs" class="docs-link" target="_blank" rel="noopener noreferrer">
+          API Docs
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <section class="workspace-grid" aria-label="Quest Composer Workspace">
+      <!-- Quest Creation Panel -->
+      <aside class="panel composer-panel" aria-labelledby="composer-heading">
+        <div class="panel-header">
+          <h2 id="composer-heading" class="panel-title">Quest Forge</h2>
+          <p class="panel-caption">Choose a world theme and challenge tier to compose a playable quest.</p>
+        </div>
+
+        <form id="quest-form" class="quest-form" novalidate>
+          <div class="form-group">
+            <label for="theme-select" class="form-label">Quest Theme</label>
+            <div class="select-wrapper">
+              <select id="theme-select" name="theme" class="form-select" required>
+                <option value="">Select a theme...</option>
+                {% for theme in themes %}
+                <option value="{{ theme }}">{{ theme }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <span id="difficulty-label" class="form-label">Difficulty Level (1–5)</span>
+            <div
+              id="difficulty-selector"
+              class="difficulty-selector"
+              role="radiogroup"
+              aria-labelledby="difficulty-label"
+            >
+              <button type="button" class="diff-btn" data-difficulty="1" aria-pressed="false">1</button>
+              <button type="button" class="diff-btn" data-difficulty="2" aria-pressed="false">2</button>
+              <button type="button" class="diff-btn active" data-difficulty="3" aria-pressed="true">3</button>
+              <button type="button" class="diff-btn" data-difficulty="4" aria-pressed="false">4</button>
+              <button type="button" class="diff-btn" data-difficulty="5" aria-pressed="false">5</button>
+            </div>
+            <input type="hidden" id="difficulty-input" name="difficulty" value="3" />
+            <p id="difficulty-description" class="difficulty-description" aria-live="polite">
+              <strong>Veteran (3/5):</strong> Balanced adventure with 2 challenges, a narrative complication, and rare gear rewards.
+            </p>
+          </div>
+
+          <div id="error-banner" class="error-banner hidden" role="alert" aria-live="assertive">
+            <span class="error-icon" aria-hidden="true">!</span>
+            <span id="error-message" class="error-text"></span>
+          </div>
+
+          <button type="submit" id="generate-btn" class="generate-btn">
+            <span class="btn-spinner hidden" id="btn-spinner" aria-hidden="true"></span>
+            <span id="btn-label">Generate Quest</span>
+          </button>
+        </form>
+      </aside>
+
+      <!-- Generated Quest Output Panel -->
+      <section class="panel quest-output-panel" aria-labelledby="output-heading">
+        <div class="panel-header output-header">
+          <div>
+            <h2 id="output-heading" class="panel-title">Composed Quest</h2>
+            <p class="panel-caption">Structured narrative output ready for your RPG campaign.</p>
+          </div>
+          <span id="quest-mode-badge" class="mode-badge hidden">Viewing History</span>
+        </div>
+
+        <!-- Empty State before first generation -->
+        <div id="quest-empty-state" class="empty-state">
+          <div class="empty-crest" aria-hidden="true">✦</div>
+          <h3>Awaiting Your First Quest</h3>
+          <p>Select a theme and difficulty on the left, then click <strong>Generate Quest</strong> to forge a new adventure.</p>
+        </div>
+
+        <!-- Loading State -->
+        <div id="quest-loading-state" class="loading-state hidden" aria-live="polite">
+          <div class="loading-orb" aria-hidden="true"></div>
+          <p class="loading-title">Composing Quest Narrative...</p>
+          <p class="loading-subtitle">Weaving setting, encounters, and rewards.</p>
+        </div>
+
+        <!-- Active Quest Card -->
+        <article id="quest-card" class="quest-card hidden" aria-live="polite">
+          <div class="quest-meta-row">
+            <div class="badge-group">
+              <span id="quest-theme-badge" class="badge badge-theme">Forest</span>
+              <span id="quest-difficulty-badge" class="badge badge-difficulty">Difficulty 3/5 • Veteran</span>
+            </div>
+            <span id="quest-id" class="quest-id" title="Unique Quest ID">ID: —</span>
+          </div>
+
+          <h3 id="quest-title" class="quest-title">Quest Title</h3>
+
+          <div class="quest-section">
+            <h4 class="section-label">Story Hook</h4>
+            <p id="quest-description" class="quest-description"></p>
+          </div>
+
+          <div class="quest-details-grid">
+            <div class="detail-box">
+              <h4 class="section-label">Main Objective</h4>
+              <p id="quest-objective" class="detail-text"></p>
+            </div>
+            <div class="detail-box reward-box">
+              <h4 class="section-label">Reward</h4>
+              <p id="quest-reward" class="detail-text reward-text"></p>
+            </div>
+          </div>
+
+          <div class="quest-section">
+            <h4 id="challenges-heading" class="section-label">Challenges</h4>
+            <ul id="quest-challenges" class="challenges-list"></ul>
+          </div>
+
+          <footer class="quest-card-footer">
+            <span id="quest-timestamp" class="quest-timestamp"></span>
+          </footer>
+        </article>
+      </section>
+    </section>
+
+    <!-- Recent Quest History -->
+    <section class="panel history-panel" aria-labelledby="history-heading">
+      <div class="panel-header history-header">
+        <div>
+          <h2 id="history-heading" class="panel-title">Recent Quest History</h2>
+          <p class="panel-caption">Latest 5 generated quests (newest first). Click any entry to inspect it above.</p>
+        </div>
+        <span id="history-count" class="history-count">0 / 5</span>
+      </div>
+
+      <div id="history-empty" class="history-empty">
+        <p>No quests forged yet. Generated quests will appear here for quick comparison.</p>
+      </div>
+
+      <div id="history-list" class="history-list hidden" role="list"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>StarSprout v{{ version }}</span>
+      <span>Procedural Narrative Engine for Indie RPG Designers</span>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', path='script.js') }}"></script>
+</body>
+</html>
